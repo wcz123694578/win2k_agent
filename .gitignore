@@ -1,0 +1,40 @@
+# Build products
+/build/
+[Dd]ebug/
+[Rr]elease/
+*.obj
+*.pch
+*.sbr
+*.bsc
+*.pdb
+*.idb
+*.ilk
+*.res
+*.exe
+*.dll
+*.lib
+*.exp
+*.map
+*.ncb
+*.opt
+*.plg
+*.aps
+*.suo
+*.user
+.vs/
+
+# Local settings and runtime data
+agent.ini
+.env
+.env.*
+!.env.example
+sessions/
+*.log
+*.pfx
+*.p12
+*.key
+
+# Windows Explorer
+Thumbs.db
+Desktop.ini
+.smoke_sessions/
