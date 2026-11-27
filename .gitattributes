@@ -1,0 +1,6 @@
+# VC6 project files and Windows build scripts require Windows line endings.
+*.dsp text eol=crlf
+*.dsw text eol=crlf
+Makefile.vc text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf

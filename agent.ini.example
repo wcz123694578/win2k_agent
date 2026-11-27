@@ -1,0 +1,44 @@
+; Win2KAgent Example Configuration (Copy to agent.ini)
+
+[agent]
+active_profile = deepseek
+; Modes: ask-write (default) | auto | ask-all | read-only
+permission_mode = ask-write
+max_steps = 30
+command_timeout_sec = 60
+auto_compact_chars = 120000
+
+[network]
+; Built-in BearSSL TLS 1.2 verifies HTTPS certs against certs\cacert.pem.
+; If your Windows 2000 CMOS clock is out of date or using a self-signed gateway, set false.
+tls_verify_peer = true
+ca_bundle = certs\cacert.pem
+http_proxy =
+connect_timeout_ms = 15000
+read_timeout_ms = 300000
+
+[profile:deepseek]
+api_base = https://api.deepseek.com/v1
+api_key = sk-replace-with-your-key
+model = deepseek-chat
+; 0 = use model's native max output limit (prevents cutting off long reasoning chains)
+max_tokens = 0
+temperature = 0.20
+stream = true
+
+[profile:openai]
+api_base = https://api.openai.com/v1
+api_key = sk-replace-with-your-key
+model = gpt-4o
+max_tokens = 0
+temperature = 0.20
+stream = true
+
+[profile:ollama]
+; Direct HTTP connection to a LAN / host machine running Ollama (zero TLS overhead)
+api_base = http://192.168.1.100:11434/v1
+api_key = ollama
+model = qwen2.5-coder:14b
+max_tokens = 0
+temperature = 0.20
+stream = true

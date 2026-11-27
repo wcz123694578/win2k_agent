@@ -1,0 +1,47 @@
+#include <winresrc.h>
+#include "resource.h"
+
+LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
+#pragma code_page(1252)
+
+IDR_MAIN_ACCEL ACCELERATORS DISCARDABLE
+BEGIN
+    "N",            ID_CMD_NEW_SESSION,     VIRTKEY, CONTROL, NOINVERT
+    "O",            ID_CMD_OPEN_WORKSPACE,  VIRTKEY, CONTROL, NOINVERT
+    "S",            ID_CMD_SAVE_SESSION,    VIRTKEY, CONTROL, NOINVERT
+    "B",            ID_CMD_TOGGLE_SIDEBAR,  VIRTKEY, CONTROL, NOINVERT
+    "K",            ID_CMD_COMPACT_CONTEXT, VIRTKEY, CONTROL, NOINVERT
+    VK_ESCAPE,      ID_CMD_STOP_TURN,       VIRTKEY, NOINVERT
+END
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,0
+ PRODUCTVERSION 1,0,0,0
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "Win2KAgent Project\0"
+            VALUE "FileDescription", "Win2KAgent Native Win2000 MFC Client\0"
+            VALUE "FileVersion", "1.0.0.0\0"
+            VALUE "InternalName", "AgentMFC\0"
+            VALUE "OriginalFilename", "AgentMFC.exe\0"
+            VALUE "ProductName", "Win2KAgent\0"
+            VALUE "ProductVersion", "1.0.0.0\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

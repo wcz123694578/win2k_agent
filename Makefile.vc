@@ -1,0 +1,416 @@
+# Win2KAgent NMAKE Build File (Compatible with VC6 and Modern MSVC x86)
+BUILD_DIR = build
+BEAR_OBJ_DIR = $(BUILD_DIR)\bearssl
+CORE_OBJ_DIR = $(BUILD_DIR)\core
+CLI_OBJ_DIR  = $(BUILD_DIR)\cli
+MFC_OBJ_DIR  = $(BUILD_DIR)\mfc
+TEST_OBJ_DIR = $(BUILD_DIR)\test
+
+CC = cl.exe
+CXX = cl.exe
+RC = rc.exe
+LIBTOOL = lib.exe
+LINK = link.exe
+
+BEAR_INC = /I"third_party\bearssl-0.6\inc" /I"third_party\bearssl-0.6\src"
+CORE_INC = /I"include" /I"src" /I"third_party\bearssl-0.6\inc"
+CFLAGS   = /nologo /MT /O2 /W3 /DWIN32 /D_WIN32_WINNT=0x0500 /DWINVER=0x0500 /DNDEBUG /D_MBCS $(BEAR_INC)
+CXXFLAGS = /nologo /MT /O2 /W3 /EHsc /DWIN32 /D_WIN32_WINNT=0x0500 /DWINVER=0x0500 /DNDEBUG /D_MBCS $(CORE_INC)
+MFCFLAGS = /nologo /MT /O2 /W3 /EHsc /DWIN32 /DNDEBUG /D_WINDOWS /D_MBCS $(CORE_INC)
+SYS_LIBS = kernel32.lib user32.lib advapi32.lib ws2_32.lib
+GUI_LIBS = kernel32.lib user32.lib gdi32.lib comdlg32.lib winspool.lib advapi32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib comctl32.lib ws2_32.lib
+
+BEAR_OBJS = \
+    $(BEAR_OBJ_DIR)\ccm.obj \
+    $(BEAR_OBJ_DIR)\eax.obj \
+    $(BEAR_OBJ_DIR)\gcm.obj \
+    $(BEAR_OBJ_DIR)\ccopy.obj \
+    $(BEAR_OBJ_DIR)\dec16be.obj \
+    $(BEAR_OBJ_DIR)\dec16le.obj \
+    $(BEAR_OBJ_DIR)\dec32be.obj \
+    $(BEAR_OBJ_DIR)\dec32le.obj \
+    $(BEAR_OBJ_DIR)\dec64be.obj \
+    $(BEAR_OBJ_DIR)\dec64le.obj \
+    $(BEAR_OBJ_DIR)\enc16be.obj \
+    $(BEAR_OBJ_DIR)\enc16le.obj \
+    $(BEAR_OBJ_DIR)\enc32be.obj \
+    $(BEAR_OBJ_DIR)\enc32le.obj \
+    $(BEAR_OBJ_DIR)\enc64be.obj \
+    $(BEAR_OBJ_DIR)\enc64le.obj \
+    $(BEAR_OBJ_DIR)\pemdec.obj \
+    $(BEAR_OBJ_DIR)\pemenc.obj \
+    $(BEAR_OBJ_DIR)\ec_all_m15.obj \
+    $(BEAR_OBJ_DIR)\ec_all_m31.obj \
+    $(BEAR_OBJ_DIR)\ec_c25519_i15.obj \
+    $(BEAR_OBJ_DIR)\ec_c25519_i31.obj \
+    $(BEAR_OBJ_DIR)\ec_c25519_m15.obj \
+    $(BEAR_OBJ_DIR)\ec_c25519_m31.obj \
+    $(BEAR_OBJ_DIR)\ec_curve25519.obj \
+    $(BEAR_OBJ_DIR)\ec_default.obj \
+    $(BEAR_OBJ_DIR)\ec_keygen.obj \
+    $(BEAR_OBJ_DIR)\ec_p256_m15.obj \
+    $(BEAR_OBJ_DIR)\ec_p256_m31.obj \
+    $(BEAR_OBJ_DIR)\ec_prime_i15.obj \
+    $(BEAR_OBJ_DIR)\ec_prime_i31.obj \
+    $(BEAR_OBJ_DIR)\ec_pubkey.obj \
+    $(BEAR_OBJ_DIR)\ec_secp256r1.obj \
+    $(BEAR_OBJ_DIR)\ec_secp384r1.obj \
+    $(BEAR_OBJ_DIR)\ec_secp521r1.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_atr.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_default_sign_asn1.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_default_sign_raw.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_default_vrfy_asn1.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_default_vrfy_raw.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_i15_bits.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_i15_sign_asn1.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_i15_sign_raw.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_i15_vrfy_asn1.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_i15_vrfy_raw.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_i31_bits.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_i31_sign_asn1.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_i31_sign_raw.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_i31_vrfy_asn1.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_i31_vrfy_raw.obj \
+    $(BEAR_OBJ_DIR)\ecdsa_rta.obj \
+    $(BEAR_OBJ_DIR)\dig_oid.obj \
+    $(BEAR_OBJ_DIR)\dig_size.obj \
+    $(BEAR_OBJ_DIR)\ghash_ctmul.obj \
+    $(BEAR_OBJ_DIR)\ghash_ctmul32.obj \
+    $(BEAR_OBJ_DIR)\ghash_ctmul64.obj \
+    $(BEAR_OBJ_DIR)\ghash_pclmul.obj \
+    $(BEAR_OBJ_DIR)\ghash_pwr8.obj \
+    $(BEAR_OBJ_DIR)\md5.obj \
+    $(BEAR_OBJ_DIR)\md5sha1.obj \
+    $(BEAR_OBJ_DIR)\mgf1.obj \
+    $(BEAR_OBJ_DIR)\multihash.obj \
+    $(BEAR_OBJ_DIR)\sha1.obj \
+    $(BEAR_OBJ_DIR)\sha2big.obj \
+    $(BEAR_OBJ_DIR)\sha2small.obj \
+    $(BEAR_OBJ_DIR)\i15_add.obj \
+    $(BEAR_OBJ_DIR)\i15_bitlen.obj \
+    $(BEAR_OBJ_DIR)\i15_decmod.obj \
+    $(BEAR_OBJ_DIR)\i15_decode.obj \
+    $(BEAR_OBJ_DIR)\i15_decred.obj \
+    $(BEAR_OBJ_DIR)\i15_encode.obj \
+    $(BEAR_OBJ_DIR)\i15_fmont.obj \
+    $(BEAR_OBJ_DIR)\i15_iszero.obj \
+    $(BEAR_OBJ_DIR)\i15_moddiv.obj \
+    $(BEAR_OBJ_DIR)\i15_modpow.obj \
+    $(BEAR_OBJ_DIR)\i15_modpow2.obj \
+    $(BEAR_OBJ_DIR)\i15_montmul.obj \
+    $(BEAR_OBJ_DIR)\i15_mulacc.obj \
+    $(BEAR_OBJ_DIR)\i15_muladd.obj \
+    $(BEAR_OBJ_DIR)\i15_ninv15.obj \
+    $(BEAR_OBJ_DIR)\i15_reduce.obj \
+    $(BEAR_OBJ_DIR)\i15_rshift.obj \
+    $(BEAR_OBJ_DIR)\i15_sub.obj \
+    $(BEAR_OBJ_DIR)\i15_tmont.obj \
+    $(BEAR_OBJ_DIR)\i31_add.obj \
+    $(BEAR_OBJ_DIR)\i31_bitlen.obj \
+    $(BEAR_OBJ_DIR)\i31_decmod.obj \
+    $(BEAR_OBJ_DIR)\i31_decode.obj \
+    $(BEAR_OBJ_DIR)\i31_decred.obj \
+    $(BEAR_OBJ_DIR)\i31_encode.obj \
+    $(BEAR_OBJ_DIR)\i31_fmont.obj \
+    $(BEAR_OBJ_DIR)\i31_iszero.obj \
+    $(BEAR_OBJ_DIR)\i31_moddiv.obj \
+    $(BEAR_OBJ_DIR)\i31_modpow.obj \
+    $(BEAR_OBJ_DIR)\i31_modpow2.obj \
+    $(BEAR_OBJ_DIR)\i31_montmul.obj \
+    $(BEAR_OBJ_DIR)\i31_mulacc.obj \
+    $(BEAR_OBJ_DIR)\i31_muladd.obj \
+    $(BEAR_OBJ_DIR)\i31_ninv31.obj \
+    $(BEAR_OBJ_DIR)\i31_reduce.obj \
+    $(BEAR_OBJ_DIR)\i31_rshift.obj \
+    $(BEAR_OBJ_DIR)\i31_sub.obj \
+    $(BEAR_OBJ_DIR)\i31_tmont.obj \
+    $(BEAR_OBJ_DIR)\i32_add.obj \
+    $(BEAR_OBJ_DIR)\i32_bitlen.obj \
+    $(BEAR_OBJ_DIR)\i32_decmod.obj \
+    $(BEAR_OBJ_DIR)\i32_decode.obj \
+    $(BEAR_OBJ_DIR)\i32_decred.obj \
+    $(BEAR_OBJ_DIR)\i32_div32.obj \
+    $(BEAR_OBJ_DIR)\i32_encode.obj \
+    $(BEAR_OBJ_DIR)\i32_fmont.obj \
+    $(BEAR_OBJ_DIR)\i32_iszero.obj \
+    $(BEAR_OBJ_DIR)\i32_modpow.obj \
+    $(BEAR_OBJ_DIR)\i32_montmul.obj \
+    $(BEAR_OBJ_DIR)\i32_mulacc.obj \
+    $(BEAR_OBJ_DIR)\i32_muladd.obj \
+    $(BEAR_OBJ_DIR)\i32_ninv32.obj \
+    $(BEAR_OBJ_DIR)\i32_reduce.obj \
+    $(BEAR_OBJ_DIR)\i32_sub.obj \
+    $(BEAR_OBJ_DIR)\i32_tmont.obj \
+    $(BEAR_OBJ_DIR)\i62_modpow2.obj \
+    $(BEAR_OBJ_DIR)\hkdf.obj \
+    $(BEAR_OBJ_DIR)\hmac.obj \
+    $(BEAR_OBJ_DIR)\hmac_ct.obj \
+    $(BEAR_OBJ_DIR)\aesctr_drbg.obj \
+    $(BEAR_OBJ_DIR)\hmac_drbg.obj \
+    $(BEAR_OBJ_DIR)\sysrng.obj \
+    $(BEAR_OBJ_DIR)\rsa_default_keygen.obj \
+    $(BEAR_OBJ_DIR)\rsa_default_modulus.obj \
+    $(BEAR_OBJ_DIR)\rsa_default_oaep_decrypt.obj \
+    $(BEAR_OBJ_DIR)\rsa_default_oaep_encrypt.obj \
+    $(BEAR_OBJ_DIR)\rsa_default_pkcs1_sign.obj \
+    $(BEAR_OBJ_DIR)\rsa_default_pkcs1_vrfy.obj \
+    $(BEAR_OBJ_DIR)\rsa_default_priv.obj \
+    $(BEAR_OBJ_DIR)\rsa_default_privexp.obj \
+    $(BEAR_OBJ_DIR)\rsa_default_pub.obj \
+    $(BEAR_OBJ_DIR)\rsa_default_pubexp.obj \
+    $(BEAR_OBJ_DIR)\rsa_i15_keygen.obj \
+    $(BEAR_OBJ_DIR)\rsa_i15_modulus.obj \
+    $(BEAR_OBJ_DIR)\rsa_i15_oaep_decrypt.obj \
+    $(BEAR_OBJ_DIR)\rsa_i15_oaep_encrypt.obj \
+    $(BEAR_OBJ_DIR)\rsa_i15_pkcs1_sign.obj \
+    $(BEAR_OBJ_DIR)\rsa_i15_pkcs1_vrfy.obj \
+    $(BEAR_OBJ_DIR)\rsa_i15_priv.obj \
+    $(BEAR_OBJ_DIR)\rsa_i15_privexp.obj \
+    $(BEAR_OBJ_DIR)\rsa_i15_pub.obj \
+    $(BEAR_OBJ_DIR)\rsa_i15_pubexp.obj \
+    $(BEAR_OBJ_DIR)\rsa_i31_keygen.obj \
+    $(BEAR_OBJ_DIR)\rsa_i31_keygen_inner.obj \
+    $(BEAR_OBJ_DIR)\rsa_i31_modulus.obj \
+    $(BEAR_OBJ_DIR)\rsa_i31_oaep_decrypt.obj \
+    $(BEAR_OBJ_DIR)\rsa_i31_oaep_encrypt.obj \
+    $(BEAR_OBJ_DIR)\rsa_i31_pkcs1_sign.obj \
+    $(BEAR_OBJ_DIR)\rsa_i31_pkcs1_vrfy.obj \
+    $(BEAR_OBJ_DIR)\rsa_i31_priv.obj \
+    $(BEAR_OBJ_DIR)\rsa_i31_privexp.obj \
+    $(BEAR_OBJ_DIR)\rsa_i31_pub.obj \
+    $(BEAR_OBJ_DIR)\rsa_i31_pubexp.obj \
+    $(BEAR_OBJ_DIR)\rsa_i32_oaep_decrypt.obj \
+    $(BEAR_OBJ_DIR)\rsa_i32_oaep_encrypt.obj \
+    $(BEAR_OBJ_DIR)\rsa_i32_pkcs1_sign.obj \
+    $(BEAR_OBJ_DIR)\rsa_i32_pkcs1_vrfy.obj \
+    $(BEAR_OBJ_DIR)\rsa_i32_priv.obj \
+    $(BEAR_OBJ_DIR)\rsa_i32_pub.obj \
+    $(BEAR_OBJ_DIR)\rsa_i62_keygen.obj \
+    $(BEAR_OBJ_DIR)\rsa_i62_oaep_decrypt.obj \
+    $(BEAR_OBJ_DIR)\rsa_i62_oaep_encrypt.obj \
+    $(BEAR_OBJ_DIR)\rsa_i62_pkcs1_sign.obj \
+    $(BEAR_OBJ_DIR)\rsa_i62_pkcs1_vrfy.obj \
+    $(BEAR_OBJ_DIR)\rsa_i62_priv.obj \
+    $(BEAR_OBJ_DIR)\rsa_i62_pub.obj \
+    $(BEAR_OBJ_DIR)\rsa_oaep_pad.obj \
+    $(BEAR_OBJ_DIR)\rsa_oaep_unpad.obj \
+    $(BEAR_OBJ_DIR)\rsa_pkcs1_sig_pad.obj \
+    $(BEAR_OBJ_DIR)\rsa_pkcs1_sig_unpad.obj \
+    $(BEAR_OBJ_DIR)\rsa_ssl_decrypt.obj \
+    $(BEAR_OBJ_DIR)\settings.obj \
+    $(BEAR_OBJ_DIR)\prf.obj \
+    $(BEAR_OBJ_DIR)\prf_md5sha1.obj \
+    $(BEAR_OBJ_DIR)\prf_sha256.obj \
+    $(BEAR_OBJ_DIR)\prf_sha384.obj \
+    $(BEAR_OBJ_DIR)\ssl_ccert_single_ec.obj \
+    $(BEAR_OBJ_DIR)\ssl_ccert_single_rsa.obj \
+    $(BEAR_OBJ_DIR)\ssl_client.obj \
+    $(BEAR_OBJ_DIR)\ssl_client_default_rsapub.obj \
+    $(BEAR_OBJ_DIR)\ssl_client_full.obj \
+    $(BEAR_OBJ_DIR)\ssl_engine.obj \
+    $(BEAR_OBJ_DIR)\ssl_engine_default_aescbc.obj \
+    $(BEAR_OBJ_DIR)\ssl_engine_default_aesccm.obj \
+    $(BEAR_OBJ_DIR)\ssl_engine_default_aesgcm.obj \
+    $(BEAR_OBJ_DIR)\ssl_engine_default_chapol.obj \
+    $(BEAR_OBJ_DIR)\ssl_engine_default_descbc.obj \
+    $(BEAR_OBJ_DIR)\ssl_engine_default_ec.obj \
+    $(BEAR_OBJ_DIR)\ssl_engine_default_ecdsa.obj \
+    $(BEAR_OBJ_DIR)\ssl_engine_default_rsavrfy.obj \
+    $(BEAR_OBJ_DIR)\ssl_hashes.obj \
+    $(BEAR_OBJ_DIR)\ssl_hs_client.obj \
+    $(BEAR_OBJ_DIR)\ssl_hs_server.obj \
+    $(BEAR_OBJ_DIR)\ssl_io.obj \
+    $(BEAR_OBJ_DIR)\ssl_keyexport.obj \
+    $(BEAR_OBJ_DIR)\ssl_lru.obj \
+    $(BEAR_OBJ_DIR)\ssl_rec_cbc.obj \
+    $(BEAR_OBJ_DIR)\ssl_rec_ccm.obj \
+    $(BEAR_OBJ_DIR)\ssl_rec_chapol.obj \
+    $(BEAR_OBJ_DIR)\ssl_rec_gcm.obj \
+    $(BEAR_OBJ_DIR)\ssl_scert_single_ec.obj \
+    $(BEAR_OBJ_DIR)\ssl_scert_single_rsa.obj \
+    $(BEAR_OBJ_DIR)\ssl_server.obj \
+    $(BEAR_OBJ_DIR)\ssl_server_full_ec.obj \
+    $(BEAR_OBJ_DIR)\ssl_server_full_rsa.obj \
+    $(BEAR_OBJ_DIR)\ssl_server_mine2c.obj \
+    $(BEAR_OBJ_DIR)\ssl_server_mine2g.obj \
+    $(BEAR_OBJ_DIR)\ssl_server_minf2c.obj \
+    $(BEAR_OBJ_DIR)\ssl_server_minf2g.obj \
+    $(BEAR_OBJ_DIR)\ssl_server_minr2g.obj \
+    $(BEAR_OBJ_DIR)\ssl_server_minu2g.obj \
+    $(BEAR_OBJ_DIR)\ssl_server_minv2g.obj \
+    $(BEAR_OBJ_DIR)\aes_big_cbcdec.obj \
+    $(BEAR_OBJ_DIR)\aes_big_cbcenc.obj \
+    $(BEAR_OBJ_DIR)\aes_big_ctr.obj \
+    $(BEAR_OBJ_DIR)\aes_big_ctrcbc.obj \
+    $(BEAR_OBJ_DIR)\aes_big_dec.obj \
+    $(BEAR_OBJ_DIR)\aes_big_enc.obj \
+    $(BEAR_OBJ_DIR)\aes_common.obj \
+    $(BEAR_OBJ_DIR)\aes_ct.obj \
+    $(BEAR_OBJ_DIR)\aes_ct_cbcdec.obj \
+    $(BEAR_OBJ_DIR)\aes_ct_cbcenc.obj \
+    $(BEAR_OBJ_DIR)\aes_ct_ctr.obj \
+    $(BEAR_OBJ_DIR)\aes_ct_ctrcbc.obj \
+    $(BEAR_OBJ_DIR)\aes_ct_dec.obj \
+    $(BEAR_OBJ_DIR)\aes_ct_enc.obj \
+    $(BEAR_OBJ_DIR)\aes_ct64.obj \
+    $(BEAR_OBJ_DIR)\aes_ct64_cbcdec.obj \
+    $(BEAR_OBJ_DIR)\aes_ct64_cbcenc.obj \
+    $(BEAR_OBJ_DIR)\aes_ct64_ctr.obj \
+    $(BEAR_OBJ_DIR)\aes_ct64_ctrcbc.obj \
+    $(BEAR_OBJ_DIR)\aes_ct64_dec.obj \
+    $(BEAR_OBJ_DIR)\aes_ct64_enc.obj \
+    $(BEAR_OBJ_DIR)\aes_pwr8.obj \
+    $(BEAR_OBJ_DIR)\aes_pwr8_cbcdec.obj \
+    $(BEAR_OBJ_DIR)\aes_pwr8_cbcenc.obj \
+    $(BEAR_OBJ_DIR)\aes_pwr8_ctr.obj \
+    $(BEAR_OBJ_DIR)\aes_pwr8_ctrcbc.obj \
+    $(BEAR_OBJ_DIR)\aes_small_cbcdec.obj \
+    $(BEAR_OBJ_DIR)\aes_small_cbcenc.obj \
+    $(BEAR_OBJ_DIR)\aes_small_ctr.obj \
+    $(BEAR_OBJ_DIR)\aes_small_ctrcbc.obj \
+    $(BEAR_OBJ_DIR)\aes_small_dec.obj \
+    $(BEAR_OBJ_DIR)\aes_small_enc.obj \
+    $(BEAR_OBJ_DIR)\aes_x86ni.obj \
+    $(BEAR_OBJ_DIR)\aes_x86ni_cbcdec.obj \
+    $(BEAR_OBJ_DIR)\aes_x86ni_cbcenc.obj \
+    $(BEAR_OBJ_DIR)\aes_x86ni_ctr.obj \
+    $(BEAR_OBJ_DIR)\aes_x86ni_ctrcbc.obj \
+    $(BEAR_OBJ_DIR)\chacha20_ct.obj \
+    $(BEAR_OBJ_DIR)\chacha20_sse2.obj \
+    $(BEAR_OBJ_DIR)\des_ct.obj \
+    $(BEAR_OBJ_DIR)\des_ct_cbcdec.obj \
+    $(BEAR_OBJ_DIR)\des_ct_cbcenc.obj \
+    $(BEAR_OBJ_DIR)\des_support.obj \
+    $(BEAR_OBJ_DIR)\des_tab.obj \
+    $(BEAR_OBJ_DIR)\des_tab_cbcdec.obj \
+    $(BEAR_OBJ_DIR)\des_tab_cbcenc.obj \
+    $(BEAR_OBJ_DIR)\poly1305_ctmul.obj \
+    $(BEAR_OBJ_DIR)\poly1305_ctmul32.obj \
+    $(BEAR_OBJ_DIR)\poly1305_ctmulq.obj \
+    $(BEAR_OBJ_DIR)\poly1305_i15.obj \
+    $(BEAR_OBJ_DIR)\asn1enc.obj \
+    $(BEAR_OBJ_DIR)\encode_ec_pk8der.obj \
+    $(BEAR_OBJ_DIR)\encode_ec_rawder.obj \
+    $(BEAR_OBJ_DIR)\encode_rsa_pk8der.obj \
+    $(BEAR_OBJ_DIR)\encode_rsa_rawder.obj \
+    $(BEAR_OBJ_DIR)\skey_decoder.obj \
+    $(BEAR_OBJ_DIR)\x509_decoder.obj \
+    $(BEAR_OBJ_DIR)\x509_knownkey.obj \
+    $(BEAR_OBJ_DIR)\x509_minimal.obj \
+    $(BEAR_OBJ_DIR)\x509_minimal_full.obj
+
+CORE_OBJS = \
+    $(CORE_OBJ_DIR)\str_utils.obj \
+    $(CORE_OBJ_DIR)\encoding.obj \
+    $(CORE_OBJ_DIR)\json.obj \
+    $(CORE_OBJ_DIR)\fs_utils.obj \
+    $(CORE_OBJ_DIR)\ini_config.obj \
+    $(CORE_OBJ_DIR)\http_client.obj \
+    $(CORE_OBJ_DIR)\sse_parser.obj \
+    $(CORE_OBJ_DIR)\openai_client.obj \
+    $(CORE_OBJ_DIR)\diff_utils.obj \
+    $(CORE_OBJ_DIR)\cmd_runner.obj \
+    $(CORE_OBJ_DIR)\builtin_tools.obj \
+    $(CORE_OBJ_DIR)\session_store.obj \
+    $(CORE_OBJ_DIR)\agent_engine.obj \
+    $(CORE_OBJ_DIR)\agent_runner.obj
+
+MFC_OBJS = \
+    $(MFC_OBJ_DIR)\steel_skin.obj \
+    $(MFC_OBJ_DIR)\mfc_approval_gate.obj \
+    $(MFC_OBJ_DIR)\chat_viewport_wnd.obj \
+    $(MFC_OBJ_DIR)\at_file_popup.obj \
+    $(MFC_OBJ_DIR)\tray_pod_wnd.obj \
+    $(MFC_OBJ_DIR)\settings_dlg.obj \
+    $(MFC_OBJ_DIR)\main_wnd.obj \
+    $(MFC_OBJ_DIR)\mfc_app.obj
+
+all: dirs $(BUILD_DIR)\BearSSL.lib $(BUILD_DIR)\AgentCore.lib $(BUILD_DIR)\AgentCLI.exe $(BUILD_DIR)\AgentMFC.exe $(BUILD_DIR)\AgentTests.exe
+
+dirs:
+	@if not exist $(BUILD_DIR) mkdir $(BUILD_DIR)
+	@if not exist $(BEAR_OBJ_DIR) mkdir $(BEAR_OBJ_DIR)
+	@if not exist $(CORE_OBJ_DIR) mkdir $(CORE_OBJ_DIR)
+	@if not exist $(CLI_OBJ_DIR) mkdir $(CLI_OBJ_DIR)
+	@if not exist $(MFC_OBJ_DIR) mkdir $(MFC_OBJ_DIR)
+	@if not exist $(TEST_OBJ_DIR) mkdir $(TEST_OBJ_DIR)
+
+{third_party\bearssl-0.6\src\aead}.c{$(BEAR_OBJ_DIR)}.obj::
+	$(CC) $(CFLAGS) /c /Fo$(BEAR_OBJ_DIR)\ $<
+
+{third_party\bearssl-0.6\src\codec}.c{$(BEAR_OBJ_DIR)}.obj::
+	$(CC) $(CFLAGS) /c /Fo$(BEAR_OBJ_DIR)\ $<
+
+{third_party\bearssl-0.6\src\ec}.c{$(BEAR_OBJ_DIR)}.obj::
+	$(CC) $(CFLAGS) /c /Fo$(BEAR_OBJ_DIR)\ $<
+
+{third_party\bearssl-0.6\src\hash}.c{$(BEAR_OBJ_DIR)}.obj::
+	$(CC) $(CFLAGS) /c /Fo$(BEAR_OBJ_DIR)\ $<
+
+{third_party\bearssl-0.6\src\int}.c{$(BEAR_OBJ_DIR)}.obj::
+	$(CC) $(CFLAGS) /c /Fo$(BEAR_OBJ_DIR)\ $<
+
+{third_party\bearssl-0.6\src\kdf}.c{$(BEAR_OBJ_DIR)}.obj::
+	$(CC) $(CFLAGS) /c /Fo$(BEAR_OBJ_DIR)\ $<
+
+{third_party\bearssl-0.6\src\mac}.c{$(BEAR_OBJ_DIR)}.obj::
+	$(CC) $(CFLAGS) /c /Fo$(BEAR_OBJ_DIR)\ $<
+
+{third_party\bearssl-0.6\src\rand}.c{$(BEAR_OBJ_DIR)}.obj::
+	$(CC) $(CFLAGS) /c /Fo$(BEAR_OBJ_DIR)\ $<
+
+{third_party\bearssl-0.6\src\rsa}.c{$(BEAR_OBJ_DIR)}.obj::
+	$(CC) $(CFLAGS) /c /Fo$(BEAR_OBJ_DIR)\ $<
+
+{third_party\bearssl-0.6\src}.c{$(BEAR_OBJ_DIR)}.obj::
+	$(CC) $(CFLAGS) /c /Fo$(BEAR_OBJ_DIR)\ $<
+
+{third_party\bearssl-0.6\src\ssl}.c{$(BEAR_OBJ_DIR)}.obj::
+	$(CC) $(CFLAGS) /c /Fo$(BEAR_OBJ_DIR)\ $<
+
+{third_party\bearssl-0.6\src\symcipher}.c{$(BEAR_OBJ_DIR)}.obj::
+	$(CC) $(CFLAGS) /c /Fo$(BEAR_OBJ_DIR)\ $<
+
+{third_party\bearssl-0.6\src\x509}.c{$(BEAR_OBJ_DIR)}.obj::
+	$(CC) $(CFLAGS) /c /Fo$(BEAR_OBJ_DIR)\ $<
+
+{src\base}.cpp{$(CORE_OBJ_DIR)}.obj::
+	$(CXX) $(CXXFLAGS) /c /Fo$(CORE_OBJ_DIR)\ $<
+
+{src\net}.cpp{$(CORE_OBJ_DIR)}.obj::
+	$(CXX) $(CXXFLAGS) /c /Fo$(CORE_OBJ_DIR)\ $<
+
+{src\llm}.cpp{$(CORE_OBJ_DIR)}.obj::
+	$(CXX) $(CXXFLAGS) /c /Fo$(CORE_OBJ_DIR)\ $<
+
+{src\tools}.cpp{$(CORE_OBJ_DIR)}.obj::
+	$(CXX) $(CXXFLAGS) /c /Fo$(CORE_OBJ_DIR)\ $<
+
+{src\core}.cpp{$(CORE_OBJ_DIR)}.obj::
+	$(CXX) $(CXXFLAGS) /c /Fo$(CORE_OBJ_DIR)\ $<
+
+{src\mfc}.cpp{$(MFC_OBJ_DIR)}.obj::
+	$(CXX) $(MFCFLAGS) /c /Fo$(MFC_OBJ_DIR)\ $<
+
+$(MFC_OBJ_DIR)\AgentMFC.res: src\mfc\AgentMFC.rc src\mfc\resource.h
+	$(RC) /nologo /l 0x409 /I"src\mfc" /fo$(MFC_OBJ_DIR)\AgentMFC.res src\mfc\AgentMFC.rc
+
+$(BUILD_DIR)\BearSSL.lib: $(BEAR_OBJS)
+	$(LIBTOOL) /nologo /OUT:$(BUILD_DIR)\BearSSL.lib $(BEAR_OBJS)
+
+$(BUILD_DIR)\AgentCore.lib: $(CORE_OBJS)
+	$(LIBTOOL) /nologo /OUT:$(BUILD_DIR)\AgentCore.lib $(CORE_OBJS)
+
+$(BUILD_DIR)\AgentCLI.exe: src\cli\console_ui.cpp src\cli\cli_main.cpp $(BUILD_DIR)\AgentCore.lib $(BUILD_DIR)\BearSSL.lib
+	$(CXX) $(CXXFLAGS) /c /Fo$(CLI_OBJ_DIR)\ src\cli\console_ui.cpp src\cli\cli_main.cpp
+	$(LINK) /nologo /SUBSYSTEM:CONSOLE /OUT:$(BUILD_DIR)\AgentCLI.exe $(CLI_OBJ_DIR)\console_ui.obj $(CLI_OBJ_DIR)\cli_main.obj $(BUILD_DIR)\AgentCore.lib $(BUILD_DIR)\BearSSL.lib $(SYS_LIBS)
+
+$(BUILD_DIR)\AgentMFC.exe: $(MFC_OBJS) $(MFC_OBJ_DIR)\AgentMFC.res $(BUILD_DIR)\AgentCore.lib $(BUILD_DIR)\BearSSL.lib
+	$(LINK) /nologo /SUBSYSTEM:WINDOWS /OUT:$(BUILD_DIR)\AgentMFC.exe $(MFC_OBJS) $(MFC_OBJ_DIR)\AgentMFC.res $(BUILD_DIR)\AgentCore.lib $(BUILD_DIR)\BearSSL.lib $(GUI_LIBS)
+
+$(BUILD_DIR)\AgentTests.exe: tests\test_main.cpp $(BUILD_DIR)\AgentCore.lib $(BUILD_DIR)\BearSSL.lib
+	$(CXX) $(CXXFLAGS) /c /Fo$(TEST_OBJ_DIR)\ tests\test_main.cpp
+	$(LINK) /nologo /SUBSYSTEM:CONSOLE /OUT:$(BUILD_DIR)\AgentTests.exe $(TEST_OBJ_DIR)\test_main.obj $(BUILD_DIR)\AgentCore.lib $(BUILD_DIR)\BearSSL.lib $(SYS_LIBS)
+
+clean:
+	@if exist $(BUILD_DIR) rmdir /S /Q $(BUILD_DIR)
