@@ -55,15 +55,3 @@ win2k_agent/
 2. 使用 Visual C++ 6.0 打开 `Win2KAgent.dsw`。
 3. 将活动工程设为 **`AgentMFC - Win32 Release`**（或 `AgentCLI - Win32 Release`），按 `F7` 即可直接静态编译生成 `Release\AgentMFC.exe`（无需额外安装 Unicode MFC 库，标准 VC6 安装自带的 `nafxcw.lib` 即可直接链接，界面内部全部通过 `DrawTextW` / `AppendMenuW` 原生支持 UTF-8 中文）。
 4. 将 `certs` 目录和 `agent.ini.example`（重命名为 `agent.ini`，或直接在 `AgentMFC.exe` 内点击顶部 **“连接设置”** 图形化填写并点击 **“测试连接”**）放在 `AgentMFC.exe` 同级目录即可使用。
-
-## 使用现代 MSVC 构建与测试
-
-安装 Visual Studio 的 C++ 桌面开发工具和 x86 MFC 组件，在 x86 Native Tools Command Prompt 中进入仓库目录，运行：
-
-```bat
-tools\build_and_verify.bat
-```
-
-脚本构建 CLI、MFC 客户端和测试程序，运行测试，并列出 CLI 的 DLL 依赖。输出文件位于 `build\`。这是现代 MSVC 的构建验证流程，Windows 2000 上的兼容性请使用上面的 VC6 流程验证。
-
-`agent.ini.example` 是配置模板。请把 API 密钥写入本地的 `agent.ini`。仓库内的 BearSSL 0.6 源码附有 [上游许可证](third_party/bearssl-0.6/LICENSE.txt)。
