@@ -368,29 +368,11 @@ void CSteelSkin::DrawDropArrow(HDC hdc, int x, int y, COLORREF col) {
     FillSolidXY(hdc, x + 3, y + 3, 1, 1, col);
 }
 
-void CSteelSkin::DrawToolIcon(HDC hdc, int x, int y, SteelToolIcon icon) {
-    RECT rcBox;
-    if (icon == STEEL_ICON_NEW) {
-        FillSolidXY(hdc, x + 1, y, 9, 11, RGB(248, 250, 255));
-        rcBox.left = x + 1; rcBox.top = y; rcBox.right = x + 10; rcBox.bottom = y + 11;
-        DrawFrame1px(hdc, rcBox, RGB(58, 88, 132));
-        FillSolidXY(hdc, x + 8, y, 1, 7, RGB(18, 118, 46));
-        FillSolidXY(hdc, x + 5, y + 3, 7, 1, RGB(18, 118, 46));
-    } else if (icon == STEEL_ICON_FOLDER) {
-        FillSolidXY(hdc, x, y + 1, 5, 2, RGB(236, 196, 92));
-        rcBox.left = x; rcBox.top = y + 3; rcBox.right = x + 11; rcBox.bottom = y + 11;
-        FillGradientV(hdc, rcBox, RGB(250, 222, 132), RGB(214, 166, 58));
-        DrawFrame1px(hdc, rcBox, RGB(138, 98, 28));
-    } else if (icon == STEEL_ICON_COMPACT) {
-        rcBox.left = x + 1; rcBox.top = y + 1; rcBox.right = x + 10; rcBox.bottom = y + 10;
-        FillGradientV(hdc, rcBox, RGB(156, 198, 242), RGB(78, 128, 192));
-        DrawFrame1px(hdc, rcBox, RGB(42, 74, 122));
-        FillSolidXY(hdc, x + 4, y + 3, 3, 5, RGB(250, 252, 255));
-    } else if (icon == STEEL_ICON_GEAR) {
-        rcBox.left = x + 1; rcBox.top = y + 1; rcBox.right = x + 10; rcBox.bottom = y + 10;
-        FillGradientV(hdc, rcBox, RGB(226, 234, 246), RGB(146, 164, 190));
-        DrawFrame1px(hdc, rcBox, RGB(64, 82, 108));
-        FillSolidXY(hdc, x + 4, y + 4, 3, 3, RGB(28, 56, 96));
+void CSteelSkin::DrawToolIcon(HDC hdc, int x, int y, UINT resourceId) {
+    HICON icon = (HICON)::LoadImageA(AfxGetResourceHandle(), MAKEINTRESOURCEA(resourceId),
+                                    IMAGE_ICON, 32, 32, LR_SHARED);
+    if (icon) {
+        ::DrawIconEx(hdc, x, y, icon, 32, 32, 0, NULL, DI_NORMAL);
     }
 }
 

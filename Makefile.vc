@@ -392,7 +392,7 @@ dirs:
 {src\mfc}.cpp{$(MFC_OBJ_DIR)}.obj::
 	$(CXX) $(MFCFLAGS) /c /Fo$(MFC_OBJ_DIR)\ $<
 
-$(MFC_OBJ_DIR)\AgentMFC.res: src\mfc\AgentMFC.rc src\mfc\resource.h
+$(MFC_OBJ_DIR)\AgentMFC.res: src\mfc\AgentMFC.rc src\mfc\resource.h src\mfc\toolbar\new.ico src\mfc\toolbar\folder.ico src\mfc\toolbar\compact.ico src\mfc\toolbar\settings.ico
 	$(RC) /nologo /l 0x409 /I"src\mfc" /fo$(MFC_OBJ_DIR)\AgentMFC.res src\mfc\AgentMFC.rc
 
 $(BUILD_DIR)\BearSSL.lib: $(BEAR_OBJS)

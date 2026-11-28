@@ -4,6 +4,11 @@
 LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
 #pragma code_page(1252)
 
+IDI_TOOL_NEW      ICON "toolbar/new.ico"
+IDI_TOOL_FOLDER   ICON "toolbar/folder.ico"
+IDI_TOOL_COMPACT  ICON "toolbar/compact.ico"
+IDI_TOOL_SETTINGS ICON "toolbar/settings.ico"
+
 IDR_MAIN_ACCEL ACCELERATORS DISCARDABLE
 BEGIN
     "N",            ID_CMD_NEW_SESSION,     VIRTKEY, CONTROL, NOINVERT

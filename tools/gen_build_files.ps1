@@ -155,7 +155,7 @@ $mk.Add("{src\mfc}.cpp{`$(MFC_OBJ_DIR)}.obj::")
 $mk.Add("`t`$(CXX) `$(MFCFLAGS) /c /Fo`$(MFC_OBJ_DIR)\ `$<")
 $mk.Add("")
 
-$mk.Add("`$(MFC_OBJ_DIR)\AgentMFC.res: src\mfc\AgentMFC.rc src\mfc\resource.h")
+$mk.Add("`$(MFC_OBJ_DIR)\AgentMFC.res: src\mfc\AgentMFC.rc src\mfc\resource.h src\mfc\toolbar\new.ico src\mfc\toolbar\folder.ico src\mfc\toolbar\compact.ico src\mfc\toolbar\settings.ico")
 $mk.Add("`t`$(RC) /nologo /l 0x409 /I`"src\mfc`" /fo`$(MFC_OBJ_DIR)\AgentMFC.res src\mfc\AgentMFC.rc")
 $mk.Add("")
 

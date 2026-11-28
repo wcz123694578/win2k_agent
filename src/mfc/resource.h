@@ -2,6 +2,10 @@
 #define AGENT_MFC_RESOURCE_H
 
 #define IDR_MAIN_ACCEL              101
+#define IDI_TOOL_NEW                110
+#define IDI_TOOL_FOLDER             111
+#define IDI_TOOL_COMPACT            112
+#define IDI_TOOL_SETTINGS           113
 
 /* Menu & Toolbar Commands */
 #define ID_CMD_NEW_SESSION          40001

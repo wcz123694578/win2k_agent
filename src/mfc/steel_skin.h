@@ -12,14 +12,6 @@ enum SteelButtonTone {
     STEEL_TONE_RED    = 3
 };
 
-enum SteelToolIcon {
-    STEEL_ICON_NONE    = 0,
-    STEEL_ICON_NEW     = 1,
-    STEEL_ICON_FOLDER  = 2,
-    STEEL_ICON_COMPACT = 3,
-    STEEL_ICON_GEAR    = 4
-};
-
 struct SteelScrollLayout {
     CRect rcTrack;
     CRect rcUpBtn;
@@ -79,7 +71,7 @@ public:
     /* Pixel-Art Icons & Indicators */
     void DrawPixelCheck(HDC hdc, int x, int y, COLORREF col);
     void DrawDropArrow(HDC hdc, int x, int y, COLORREF col);
-    void DrawToolIcon(HDC hdc, int x, int y, SteelToolIcon icon);
+    void DrawToolIcon(HDC hdc, int x, int y, UINT resourceId);
 
     /* Compact 1px-Beveled Steel Button */
     void DrawSteelButton(

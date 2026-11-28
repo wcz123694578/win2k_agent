@@ -379,7 +379,7 @@ void CMainWnd::RefreshSessionList() {
 
 void CMainWnd::RecalcRegions(int cx, int cy) {
     int pad = 4;
-    int coolH = 34;
+    const int coolH = 64;
     int statusH = 19;
     int statusY = cy - statusH - 2;
     int bodyTop = coolH + 4;
@@ -393,11 +393,11 @@ void CMainWnd::RecalcRegions(int cx, int cy) {
     if (cx <= 40 || cy <= 40) return;
 
     rcCoolBar_    = CRect(0, 0, cx, coolH);
-    rcTbBtns_[0]  = CRect(16, 3, 78, 31);
-    rcTbBtns_[1]  = CRect(82, 3, 144, 31);
-    rcTbBtns_[2]  = CRect(152, 3, 214, 31);
-    rcTbBtns_[3]  = CRect(218, 3, 280, 31);
-    rcLcd_        = CRect(288, 4, cx - 6, 30);
+    rcTbBtns_[0]  = CRect(12, 4, 88, coolH - 4);
+    rcTbBtns_[1]  = CRect(92, 4, 168, coolH - 4);
+    rcTbBtns_[2]  = CRect(180, 4, 256, coolH - 4);
+    rcTbBtns_[3]  = CRect(260, 4, 336, coolH - 4);
+    rcLcd_        = CRect(rcTbBtns_[3].right + 10, (coolH - 26) / 2, cx - 8, (coolH + 26) / 2);
 
     if (sidebarVisible_) {
         rcSidebarHdr_    = CRect(pad, bodyTop, pad + sidebarWidth_, bodyTop + 22);
@@ -555,34 +555,39 @@ void CMainWnd::OnPaint() {
 
     /* 1. Top CoolBar + LCD */
     if (rcTmp.IntersectRect(&rcDirty, &rcCoolBar_)) {
-    skin.DrawSteelRaised(memDC, rcCoolBar_, RGB(234, 239, 246), RGB(192, 202, 216), RGB(118, 132, 152));
-    skin.DrawStippleGripV(memDC, 6, 5, 24);
+    skin.FillGradientV(memDC, rcCoolBar_, RGB(70, 92, 128), RGB(16, 25, 45));
+    skin.FillSolidXY(memDC, 0, rcCoolBar_.top, rcCoolBar_.Width(), 1, RGB(216, 229, 245));
+    skin.FillSolidXY(memDC, 0, rcCoolBar_.bottom - 2, rcCoolBar_.Width(), 1, RGB(9, 15, 29));
+    skin.FillSolidXY(memDC, 0, rcCoolBar_.bottom - 1, rcCoolBar_.Width(), 1, RGB(105, 125, 154));
 
     {
-        static const char* tbTexts[4] = { "\346\226\260\345\273\272", "\347\233\256\345\275\225", "\345\216\213\347\274\251", "\350\256\276\347\275\256" };
-        static const SteelToolIcon tbIcons[4] = { STEEL_ICON_NEW, STEEL_ICON_FOLDER, STEEL_ICON_COMPACT, STEEL_ICON_GEAR };
+        static const char* tbTexts[4] = {
+            "\346\226\260\344\274\232\350\257\235",
+            "\346\211\223\345\274\200\345\267\245\344\275\234\345\214\272",
+            "\345\216\213\347\274\251\344\270\212\344\270\213\346\226\207",
+            "\350\277\236\346\216\245\350\256\276\347\275\256"
+        };
+        static const UINT tbIcons[4] = { IDI_TOOL_NEW, IDI_TOOL_FOLDER, IDI_TOOL_COMPACT, IDI_TOOL_SETTINGS };
         static const int tbParts[4] = { MPART_TB_NEW, MPART_TB_FOLDER, MPART_TB_COMPACT, MPART_TB_SETTINGS };
+        const int dividerX = (rcTbBtns_[1].right + rcTbBtns_[2].left) / 2;
         for (i = 0; i < 4; ++i) {
-            bool hov = (hoverPart_ == tbParts[i]);
-            bool prs = (pressedPart_ == tbParts[i]);
-            RECT rcTxt = rcTbBtns_[i];
-            if (hov || prs) {
-                skin.DrawSteelRaised(
-                    memDC,
-                    rcTbBtns_[i],
-                    RGB(242, 246, 252),
-                    RGB(206, 218, 236),
-                    RGB(98, 118, 148),
-                    prs
-                );
+            const CRect& button = rcTbBtns_[i];
+            const bool hovered = hoverPart_ == tbParts[i];
+            const bool pressed = hovered && pressedPart_ == tbParts[i];
+            const int shift = pressed ? 1 : 0;
+            RECT text = { button.left, button.top + 37 + shift, button.right, button.bottom - 1 + shift };
+            if (pressed) {
+                skin.DrawSteelSunken(memDC, button, RGB(28, 48, 76));
+            } else if (hovered) {
+                skin.DrawSteelRaised(memDC, button, RGB(101, 140, 187), RGB(37, 62, 99), RGB(160, 194, 233));
             }
-            skin.DrawToolIcon(memDC, rcTbBtns_[i].left + 6 + (prs ? 1 : 0), rcTbBtns_[i].top + 8 + (prs ? 1 : 0), tbIcons[i]);
-            rcTxt.left += 21 + (prs ? 1 : 0);
-            rcTxt.top += (prs ? 1 : 0);
-            skin.DrawUtf8SingleLine(memDC, skin.GetUiFont(), hov ? RGB(12, 36, 76) : RGB(24, 36, 54), rcTxt, tbTexts[i]);
+            skin.DrawToolIcon(memDC, button.left + (button.Width() - 32) / 2,
+                              button.top + 3 + shift, tbIcons[i]);
+            skin.DrawUtf8SingleLine(memDC, skin.GetUiFont(), RGB(238, 246, 255), text, tbTexts[i],
+                                    DT_CENTER | DT_VCENTER);
         }
-        skin.FillSolidXY(memDC, 147, 5, 1, 24, RGB(142, 156, 176));
-        skin.FillSolidXY(memDC, 148, 5, 1, 24, RGB(250, 252, 255));
+        skin.FillSolidXY(memDC, dividerX, rcTbBtns_[1].top + 4, 1, rcTbBtns_[1].Height() - 8, RGB(14, 24, 43));
+        skin.FillSolidXY(memDC, dividerX + 1, rcTbBtns_[1].top + 4, 1, rcTbBtns_[1].Height() - 8, RGB(119, 145, 177));
     }
 
     if (rcLcd_.Width() > 40) {
