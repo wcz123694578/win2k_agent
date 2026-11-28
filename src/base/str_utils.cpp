@@ -201,4 +201,31 @@ std::string StrFormat(const char* fmt, ...) {
     return std::string(stackBuf);
 }
 
+std::string StrTruncateUtf8(const std::string& s, size_t maxBytes) {
+    size_t cut;
+    size_t lead;
+    unsigned char leadByte;
+    size_t expectedLen;
+    if (s.size() <= maxBytes) return s;
+    if (maxBytes == 0) return std::string();
+
+    cut = maxBytes;
+    /* Walk back over UTF-8 continuation bytes (10xxxxxx) */
+    while (cut > 0 && (((unsigned char)s[cut] & 0xC0) == 0x80)) {
+        --cut;
+    }
+    if (cut < maxBytes && cut < s.size()) {
+        lead = cut;
+        leadByte = (unsigned char)s[lead];
+        expectedLen = 1;
+        if ((leadByte & 0xE0) == 0xC0) expectedLen = 2;
+        else if ((leadByte & 0xF0) == 0xE0) expectedLen = 3;
+        else if ((leadByte & 0xF8) == 0xF0) expectedLen = 4;
+        if (lead + expectedLen <= maxBytes) {
+            cut = lead + expectedLen;
+        }
+    }
+    return s.substr(0, cut);
+}
+
 } /* namespace agent */

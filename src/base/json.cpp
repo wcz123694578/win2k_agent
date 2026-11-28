@@ -228,25 +228,52 @@ void JsonValue::SetBool(const std::string& key, bool b) { Set(key, JsonValue(b))
 void JsonValue::SetNull(const std::string& key) { Set(key, JsonValue(JSON_NULL)); }
 
 static void AppendEscaped(std::string& out, const std::string& s) {
-    size_t i;
+    size_t i = 0;
+    size_t n = s.size();
     StrPush(out, '"');
-    for (i = 0; i < s.size(); ++i) {
+    while (i < n) {
         unsigned char c = (unsigned char)s[i];
         switch (c) {
-        case '"':  out.append("\\\""); break;
-        case '\\': out.append("\\\\"); break;
-        case '\b': out.append("\\b"); break;
-        case '\f': out.append("\\f"); break;
-        case '\n': out.append("\\n"); break;
-        case '\r': out.append("\\r"); break;
-        case '\t': out.append("\\t"); break;
+        case '"':  out.append("\\\""); ++i; break;
+        case '\\': out.append("\\\\"); ++i; break;
+        case '\b': out.append("\\b");  ++i; break;
+        case '\f': out.append("\\f");  ++i; break;
+        case '\n': out.append("\\n");  ++i; break;
+        case '\r': out.append("\\r");  ++i; break;
+        case '\t': out.append("\\t");  ++i; break;
         default:
             if (c < 0x20) {
                 char hex[8];
                 ag_snprintf(hex, sizeof(hex), "\\u%04x", (unsigned int)c);
                 out.append(hex);
-            } else {
+                ++i;
+            } else if (c < 0x80) {
                 StrPush(out, (char)c);
+                ++i;
+            } else {
+                /* Validate multi-byte UTF-8 so broken byte slices never corrupt JSON POST bodies */
+                size_t seqLen = 0;
+                if ((c & 0xE0) == 0xC0 && c >= 0xC2) seqLen = 2;
+                else if ((c & 0xF0) == 0xE0) seqLen = 3;
+                else if ((c & 0xF8) == 0xF0 && c <= 0xF4) seqLen = 4;
+
+                if (seqLen >= 2 && i + seqLen <= n) {
+                    bool valid = true;
+                    size_t k;
+                    for (k = 1; k < seqLen; ++k) {
+                        if ((((unsigned char)s[i + k]) & 0xC0) != 0x80) {
+                            valid = false;
+                            break;
+                        }
+                    }
+                    if (valid) {
+                        out.append(s.data() + i, seqLen);
+                        i += seqLen;
+                        break;
+                    }
+                }
+                out.append("\\ufffd");
+                ++i;
             }
             break;
         }

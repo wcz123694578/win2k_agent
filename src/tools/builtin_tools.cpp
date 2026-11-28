@@ -130,7 +130,7 @@ public:
             for (ln = startLine; ln <= endLine; ++ln) {
                 const std::string& l = lines[(size_t)(ln - 1)];
                 if (l.size() > 1000) {
-                    out += StrFormat("%4d | %s ... [line truncated]\n", ln, l.substr(0, 1000).c_str());
+                    out += StrFormat("%4d | %s ... [line truncated]\n", ln, StrTruncateUtf8(l, 1000).c_str());
                 } else {
                     out += StrFormat("%4d | %s\n", ln, l.c_str());
                 }
@@ -597,7 +597,7 @@ public:
                 : StrContainsIgnoreCase(lines[i], query);
             if (hit) {
                 std::string snippet = StrTrim(lines[i]);
-                if (snippet.size() > 200) snippet = snippet.substr(0, 200) + "...";
+                if (snippet.size() > 200) snippet = StrTruncateUtf8(snippet, 200) + "...";
                 out += StrFormat("%s:%u: %s\n", rel.c_str(), (unsigned int)(i + 1), snippet.c_str());
                 ++ioHits;
             }

@@ -1063,7 +1063,7 @@ std::string CMainWnd::ExpandAtMentionsForPrompt(
                 bool isBin = false, usedCrlf = false;
                 if (agent::FsFileExists(full) && agent::FsReadTextFileUtf8(full, fileContent, &isBin, &usedCrlf) && !isBin) {
                     if (fileContent.size() > 16000) {
-                        fileContent = fileContent.substr(0, 16000) + "\n...(truncated)...";
+                        fileContent = agent::StrTruncateUtf8(fileContent, 16000) + "\n...(truncated)...";
                     }
                     if (!outAttachedListUtf8.empty()) outAttachedListUtf8 += "  ";
                     outAttachedListUtf8 += "@" + rel;

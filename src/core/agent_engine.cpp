@@ -149,7 +149,7 @@ std::string AgentEngine::BuildSystemPrompt() const {
             bool isBin = false, crlf = true;
             std::string rulesText;
             if (FsReadTextFileUtf8(rf, rulesText, &isBin, &crlf, NULL) && !isBin && !rulesText.empty()) {
-                if (rulesText.size() > 8000) rulesText = rulesText.substr(0, 8000) + "\n...(truncated)...";
+                if (rulesText.size() > 8000) rulesText = StrTruncateUtf8(rulesText, 8000) + "\n...(truncated)...";
                 prompt += std::string("\n## Workspace Instructions (") + ruleFiles[k] + ")\n" + rulesText + "\n";
                 break;
             }
@@ -197,87 +197,238 @@ bool AgentEngine::ShouldRequestApproval(const ITool* tool, const ToolCallSpec& c
     return false;
 }
 
+static std::string BuildLocalFallbackDigest(const std::vector<ChatMessage>& msgs, size_t count) {
+    std::string digest;
+    size_t i, j;
+    size_t startIdx = 0;
+    if (count == 0) return std::string();
+
+    /* Preserve previous compacted summary if present at index 0 */
+    if (StrStartsWith(msgs[0].content, "[Compacted Earlier Session Summary]")) {
+        digest += StrTruncateUtf8(msgs[0].content.substr(35), 4000) + "\n\n";
+        startIdx = (count >= 2 && msgs[1].role == "assistant") ? 2 : 1;
+    }
+
+    digest += "Recent compacted turns:\n";
+    for (i = startIdx; i < count; ++i) {
+        const ChatMessage& m = msgs[i];
+        if (m.role == "user") {
+            digest += "- User: " + StrTruncateUtf8(m.content, 400) + "\n";
+        } else if (m.role == "assistant") {
+            if (!m.toolCalls.empty()) {
+                digest += "- Assistant tools: ";
+                for (j = 0; j < m.toolCalls.size(); ++j) {
+                    if (j > 0) digest += ", ";
+                    digest += m.toolCalls[j].name;
+                }
+                digest += "\n";
+            }
+            if (!m.content.empty()) {
+                digest += "- Assistant: " + StrTruncateUtf8(m.content, 400) + "\n";
+            }
+        }
+        if (digest.size() > 10000) {
+            digest = StrTruncateUtf8(digest, 10000) + "\n...(older entries omitted)";
+            break;
+        }
+    }
+    return digest;
+}
+
 bool AgentEngine::CompactContext(IAgentObserver* observer, std::string* outSummary, std::string* outErr) {
-    if (history_.size() <= 4) {
-        if (outErr) *outErr = "Conversation is already short; nothing to compact.";
+    const ModelProfile* mp;
+    size_t keepStart;
+    size_t i, j;
+    size_t tailChars = 0;
+    bool trailingNewUserTurn;
+    std::string headSummaryPart;
+    std::vector<std::string> entryChunks;
+    size_t startBuildIdx = 0;
+    std::string transcript;
+    LlmCompletionRequest req;
+    LlmCompletionResult res;
+    std::string finalSummary;
+    std::vector<ChatMessage> compacted;
+
+    if (history_.empty()) {
+        if (outErr) *outErr = "Empty session.";
         return false;
     }
-    const ModelProfile* mp = cfg_.GetActiveProfile();
+
+    cancelToken_.Reset();
+
+    /* Already a freshly compacted 2-message checkpoint with small size -> clean no-op */
+    if (history_.size() <= 2 &&
+        StrStartsWith(history_[0].content, "[Compacted Earlier Session Summary]") &&
+        EstimateContextChars() < 8000) {
+        if (outSummary) *outSummary = history_[0].content;
+        if (observer) observer->OnInfo("Context is already compact.");
+        return true;
+    }
+
+    mp = cfg_.GetActiveProfile();
     if (!mp) {
         if (outErr) *outErr = "No active model profile.";
         return false;
     }
 
-    /* Find safe split point keeping last ~4 messages without splitting assistant(tool_calls) from tool results */
-    size_t keepStart = history_.size() > 4 ? (history_.size() - 4) : 1;
-    while (keepStart > 0 && history_[keepStart].role == "tool") {
-        --keepStart;
-    }
-    if (keepStart <= 1) {
-        if (outErr) *outErr = "Cannot split current tool-call sequence for compaction yet.";
-        return false;
+    /*
+     * Choose a strictly valid 'user'-message split boundary so we NEVER produce
+     * consecutive assistant->assistant(tool_calls) or orphan tool messages!
+     */
+    trailingNewUserTurn = (history_.back().role == "user");
+    if (trailingNewUserTurn) {
+        /* Called from RunTurn auto-compact right after appending the new user prompt */
+        keepStart = history_.size() - 1;
+        if (keepStart == 0) return true;
+    } else {
+        /* Manual /compact when idle: try to keep only the last small user->assistant exchange if reasonable */
+        keepStart = history_.size();
+        if (history_.size() >= 6) {
+            size_t cand = history_.size() - 2;
+            while (cand > 0 && history_[cand].role != "user") {
+                --cand;
+            }
+            /* Skip index 0/1 if index 0 is the previous summaryUser */
+            if (cand >= 2) {
+                tailChars = 0;
+                for (i = cand; i < history_.size(); ++i) {
+                    tailChars += history_[i].content.size();
+                    for (j = 0; j < history_[i].toolCalls.size(); ++j) {
+                        tailChars += history_[i].toolCalls[j].argumentsJson.size();
+                    }
+                }
+                if (tailChars <= 20000) {
+                    keepStart = cand;
+                }
+            }
+        }
     }
 
-    std::string transcript;
-    size_t i;
-    for (i = 0; i < keepStart; ++i) {
+    /* Build UTF-8-safe bounded transcript (max ~48KB) so multi-round compaction NEVER overflows context! */
+    if (keepStart > 0 && StrStartsWith(history_[0].content, "[Compacted Earlier Session Summary]")) {
+        headSummaryPart = StrTruncateUtf8(history_[0].content, 12000) + "\n\n";
+        startBuildIdx = (keepStart >= 2 && history_[1].role == "assistant") ? 2 : 1;
+    }
+
+    for (i = startBuildIdx; i < keepStart; ++i) {
         const ChatMessage& m = history_[i];
-        transcript += "[" + m.role + "]: ";
+        std::string item = "[" + m.role + "]: ";
+        size_t maxItemBytes = (m.role == "tool") ? 1200 : 2800;
         if (!m.content.empty()) {
-            if (m.content.size() > 2000) {
-                transcript += m.content.substr(0, 2000) + "...(truncated)";
+            if (m.content.size() > maxItemBytes) {
+                item += StrTruncateUtf8(m.content, maxItemBytes) + "...(truncated)";
             } else {
-                transcript += m.content;
+                item += m.content;
             }
         }
         if (!m.toolCalls.empty()) {
-            transcript += StrFormat(" (called %u tool(s))", (unsigned int)m.toolCalls.size());
+            item += " [tools: ";
+            for (j = 0; j < m.toolCalls.size(); ++j) {
+                if (j > 0) item += ", ";
+                item += m.toolCalls[j].name;
+            }
+            item += "]";
         }
-        transcript += "\n\n";
+        item += "\n\n";
+        entryChunks.push_back(item);
     }
 
-    LlmCompletionRequest req;
+    /* Keep head summary + most recent entries within 48,000 bytes */
+    {
+        size_t budget = 48000;
+        size_t used = headSummaryPart.size();
+        size_t firstKeptChunk = entryChunks.size();
+        while (firstKeptChunk > 0) {
+            size_t cLen = entryChunks[firstKeptChunk - 1].size();
+            if (used + cLen > budget && firstKeptChunk < entryChunks.size()) {
+                break;
+            }
+            used += cLen;
+            --firstKeptChunk;
+        }
+        transcript = headSummaryPart;
+        if (firstKeptChunk > 0) {
+            transcript += "...(middle turns omitted for length)...\n\n";
+        }
+        for (i = firstKeptChunk; i < entryChunks.size(); ++i) {
+            transcript += entryChunks[i];
+        }
+        if (transcript.size() > 52000) {
+            transcript = StrTruncateUtf8(transcript, 52000);
+        }
+    }
+
     req.profile = *mp;
-    req.profile.stream = false; /* Summarize cleanly in one shot */
+    /* Keep user's stream setting (observer=NULL collects silently without 504 proxy timeouts!) */
+    req.profile.stream = mp->stream;
     req.httpProxy = cfg_.httpProxy;
     req.tlsVerifyPeer = cfg_.tlsVerifyPeer;
     req.caBundlePath = cfg_.caBundlePath;
     req.connectTimeoutMs = cfg_.connectTimeoutMs;
     req.readTimeoutMs = cfg_.readTimeoutMs;
     req.cancelToken = &cancelToken_;
+    req.observer = NULL;
 
-    ChatMessage sysMsg;
-    sysMsg.role = "system";
-    sysMsg.content = "Summarize the following coding session history concisely. Preserve: (1) user's goals, (2) files created/modified and key architectural decisions, (3) commands run and test outcomes, (4) remaining open tasks.";
-    ChatMessage usrMsg;
-    usrMsg.role = "user";
-    usrMsg.content = transcript;
-    req.messages.push_back(sysMsg);
-    req.messages.push_back(usrMsg);
-
-    LlmCompletionResult res = OpenAiClient::CompleteChat(req);
-    if (!res.ok || res.assistantMsg.content.empty()) {
-        if (outErr) *outErr = "Compaction LLM call failed: " + res.errorMessage;
-        return false;
+    {
+        ChatMessage sysMsg;
+        ChatMessage usrMsg;
+        sysMsg.role = "system";
+        sysMsg.content = "Summarize the coding session history concisely in the same language as the user. Preserve: (1) user's goals, (2) files created/modified and key decisions, (3) commands/tests run, (4) current state and next steps.";
+        usrMsg.role = "user";
+        usrMsg.content = transcript;
+        req.messages.push_back(sysMsg);
+        req.messages.push_back(usrMsg);
     }
 
-    std::vector<ChatMessage> compacted;
-    ChatMessage summaryUser;
-    summaryUser.role = "user";
-    summaryUser.content = "[Compacted Earlier Session Summary]\n" + res.assistantMsg.content;
-    ChatMessage summaryAck;
-    summaryAck.role = "assistant";
-    summaryAck.content = "Understood. I have the compacted context summary and will continue from here.";
-    compacted.push_back(summaryUser);
-    compacted.push_back(summaryAck);
+    res = OpenAiClient::CompleteChat(req);
+    finalSummary = StrTrim(res.assistantMsg.content);
+    if (finalSummary.empty() && !res.assistantMsg.reasoningContent.empty() && res.ok) {
+        finalSummary = StrTruncateUtf8(StrTrim(res.assistantMsg.reasoningContent), 4000);
+    }
+
+    if (!res.ok || finalSummary.empty()) {
+        if (cancelToken_.IsCancelled()) {
+            if (outErr) *outErr = "Compaction cancelled.";
+            return false;
+        }
+        /*
+         * If auto-compacting an oversized session and LLM summary call failed,
+         * fall back to deterministic local digest so the session NEVER permanently bricks!
+         */
+        if (trailingNewUserTurn || EstimateContextChars() > 60000) {
+            finalSummary = BuildLocalFallbackDigest(history_, keepStart);
+        } else {
+            if (outErr) *outErr = res.errorMessage.empty() ? "Empty compaction summary." : res.errorMessage;
+            return false;
+        }
+    }
+
+    {
+        ChatMessage summaryUser;
+        summaryUser.role = "user";
+        summaryUser.content = "[Compacted Earlier Session Summary]\n" + finalSummary;
+        compacted.push_back(summaryUser);
+
+        /*
+         * Only append summaryAck ("assistant") when keepStart == history_.size()
+         * OR history_[keepStart].role == "user"! That guarantees strict user/assistant alternation!
+         */
+        if (keepStart >= history_.size() || history_[keepStart].role == "user") {
+            ChatMessage summaryAck;
+            summaryAck.role = "assistant";
+            summaryAck.content = "Understood. Context summary recorded.";
+            compacted.push_back(summaryAck);
+        }
+    }
 
     for (i = keepStart; i < history_.size(); ++i) {
         compacted.push_back(history_[i]);
     }
     history_ = compacted;
 
-    if (outSummary) *outSummary = res.assistantMsg.content;
-    if (observer) observer->OnCompaction(res.assistantMsg.content.c_str());
+    if (outSummary) *outSummary = finalSummary;
+    if (observer) observer->OnCompaction(finalSummary.c_str());
     SaveCurrentSession(NULL);
     return true;
 }
@@ -304,7 +455,7 @@ StopReason AgentEngine::RunTurn(
         std::string clean = StrTrim(userPromptUtf8);
         size_t nl = clean.find('\n');
         if (nl != std::string::npos) clean = clean.substr(0, nl);
-        if (clean.size() > 60) clean = clean.substr(0, 60) + "...";
+        if (clean.size() > 60) clean = StrTruncateUtf8(clean, 60) + "...";
         sessionTitle_ = clean;
     }
 
@@ -359,6 +510,9 @@ StopReason AgentEngine::RunTurn(
                 partial.role = "assistant";
                 partial.content = llmRes.assistantMsg.content + "\n[Interrupted by user]";
                 history_.push_back(partial);
+            } else if (step == 1 && !history_.empty() && history_.back().role == "user") {
+                /* Roll back uncommitted userMsg so cancelled step 1 leaves no dangling user message */
+                history_.pop_back();
             }
             SaveCurrentSession(NULL);
             if (observer) observer->OnTurnEnd(STOP_CANCELLED);
@@ -366,6 +520,10 @@ StopReason AgentEngine::RunTurn(
         }
 
         if (!llmRes.ok) {
+            if (step == 1 && !history_.empty() && history_.back().role == "user") {
+                /* Roll back uncommitted userMsg on step-1 failure to prevent user->user pileup */
+                history_.pop_back();
+            }
             if (observer) {
                 observer->OnError(llmRes.errorMessage.c_str());
                 observer->OnTurnEnd(STOP_ERROR);

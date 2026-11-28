@@ -44,6 +44,9 @@ std::string Int64ToStr(ag_int64 v);
 std::string Uint64ToStr(ag_uint64 v);
 std::string StrFormat(const char* fmt, ...);
 
+/* Truncate UTF-8 string to at most maxBytes without splitting multi-byte codepoints */
+std::string StrTruncateUtf8(const std::string& s, size_t maxBytes);
+
 } /* namespace agent */
 
 #endif /* AGENT_STR_UTILS_H */

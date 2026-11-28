@@ -508,6 +508,189 @@ static void TestMidThinkingDropAndLengthRecovery() {
     TEST_ASSERT(res.assistantMsg.content == "Final answer after recovery!", "Recovered final answer intact");
 }
 
+struct StrictMultiCompactServer {
+    SOCKET listenSock;
+    int port;
+    int reqCount;
+    bool hadInvalidUtf8;
+    bool hadRoleViolation;
+    HANDLE hThread;
+    StrictMultiCompactServer()
+        : listenSock(INVALID_SOCKET),
+          port(0),
+          reqCount(0),
+          hadInvalidUtf8(false),
+          hadRoleViolation(false),
+          hThread(NULL) {}
+};
+
+static unsigned __stdcall StrictMultiCompactThread(void* arg) {
+    StrictMultiCompactServer* srv = (StrictMultiCompactServer*)arg;
+    for (;;) {
+        SOCKET c = accept(srv->listenSock, NULL, NULL);
+        if (c == INVALID_SOCKET) break;
+
+        /* Read full HTTP request including body */
+        std::string raw;
+        char buf[8192];
+        size_t hdrEnd = std::string::npos;
+        size_t contentLen = 0;
+        for (;;) {
+            int n = recv(c, buf, sizeof(buf), 0);
+            if (n <= 0) break;
+            raw.append(buf, (size_t)n);
+            if (hdrEnd == std::string::npos) {
+                hdrEnd = raw.find("\r\n\r\n");
+                if (hdrEnd != std::string::npos) {
+                    size_t clPos = StrToLower(raw.substr(0, hdrEnd)).find("content-length:");
+                    if (clPos != std::string::npos) {
+                        contentLen = (size_t)atoi(raw.c_str() + clPos + 15);
+                    }
+                }
+            }
+            if (hdrEnd != std::string::npos && raw.size() >= hdrEnd + 4 + contentLen) {
+                break;
+            }
+        }
+
+        ++srv->reqCount;
+        std::string body = (hdrEnd != std::string::npos) ? raw.substr(hdrEnd + 4) : std::string();
+
+        /* 1. Strict UTF-8 validation (simulates DeepSeek / FastAPI / Rust strict parser) */
+        if (!IsValidUtf8(body.data(), body.size())) {
+            srv->hadInvalidUtf8 = true;
+            const char* bad = "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"invalid utf-8\"}}";
+            send(c, bad, (int)strlen(bad), 0);
+            closesocket(c);
+            continue;
+        }
+
+        /* 2. Strict message role alternation validation (rejects assistant->assistant or user->user or orphan tool) */
+        JsonValue root;
+        if (JsonParse(body, root) && root.Get("messages").IsArray()) {
+            const JsonValue& msgs = root.Get("messages");
+            std::string prevRole;
+            size_t i;
+            for (i = 0; i < msgs.Size(); ++i) {
+                std::string r = msgs.At(i).GetStr("role", "");
+                if (r == "user" && prevRole == "user") srv->hadRoleViolation = true;
+                if (r == "assistant" && prevRole == "assistant") srv->hadRoleViolation = true;
+                if (r == "tool" && prevRole != "assistant" && prevRole != "tool") srv->hadRoleViolation = true;
+                prevRole = r;
+            }
+        }
+        if (srv->hadRoleViolation) {
+            const char* badRole = "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"invalid message role sequence\"}}";
+            send(c, badRole, (int)strlen(badRole), 0);
+            closesocket(c);
+            continue;
+        }
+
+        /* Return SSE streaming summary or normal turn response (with multi-tool calls on odd normal turns) */
+        bool isSummaryReq = (body.find("Summarize the coding session") != std::string::npos);
+        std::string sse;
+        if (isSummaryReq) {
+            sse =
+                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n"
+                "data: {\"choices\":[{\"delta\":{\"content\":\"Summary round OK.\"},\"finish_reason\":\"stop\"}]}\r\n\r\n"
+                "data: [DONE]\r\n\r\n";
+        } else if ((srv->reqCount % 3) == 1) {
+            /* Emit 5 parallel read-only tool calls in a single step to stress tool-call split boundaries! */
+            sse =
+                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n"
+                "data: {\"choices\":[{\"delta\":{\"tool_calls\":["
+                "{\"index\":0,\"id\":\"c1\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{}\"}},"
+                "{\"index\":1,\"id\":\"c2\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{}\"}},"
+                "{\"index\":2,\"id\":\"c3\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{}\"}},"
+                "{\"index\":3,\"id\":\"c4\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{}\"}},"
+                "{\"index\":4,\"id\":\"c5\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{}\"}}"
+                "]},\"finish_reason\":\"tool_calls\"}]}\r\n\r\n"
+                "data: [DONE]\r\n\r\n";
+        } else {
+            sse =
+                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n"
+                "data: {\"choices\":[{\"delta\":{\"content\":\"Turn OK.\"},\"finish_reason\":\"stop\"}]}\r\n\r\n"
+                "data: [DONE]\r\n\r\n";
+        }
+        send(c, sse.data(), (int)sse.size(), 0);
+        closesocket(c);
+    }
+    return 0;
+}
+
+static void TestMultiRoundCompactionAndUtf8Safety(const std::string& tempWs) {
+    printf("[Test 7] Multi-Round Compaction (6 Rounds + 3-Byte UTF-8 + Post-Cancel + 5-Tool Boundary)...\n");
+
+    /* Build a >3000 byte Chinese UTF-8 string (\344\270\255 = U+4E2D, 3 bytes each) where byte 1200/2000/2800 lands mid-codepoint */
+    std::string longCjk = "A"; /* 1-byte offset forces 3-byte codepoints out of alignment with 2000/2800! */
+    int k;
+    for (k = 0; k < 1200; ++k) {
+        longCjk += "\344\270\255";
+    }
+    std::string trunc = StrTruncateUtf8(longCjk, 2000);
+    TEST_ASSERT(IsValidUtf8(trunc.data(), trunc.size()), "StrTruncateUtf8 preserves valid 3-byte CJK UTF-8 boundary");
+
+    StrictMultiCompactServer srv;
+    srv.listenSock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    sockaddr_in sin;
+    memset(&sin, 0, sizeof(sin));
+    sin.sin_family = AF_INET;
+    sin.sin_addr.s_addr = inet_addr("127.0.0.1");
+    sin.sin_port = 0;
+    bind(srv.listenSock, (sockaddr*)&sin, sizeof(sin));
+    listen(srv.listenSock, 8);
+    int addrLen = sizeof(sin);
+    getsockname(srv.listenSock, (sockaddr*)&sin, &addrLen);
+    srv.port = ntohs(sin.sin_port);
+
+    unsigned tid = 0;
+    srv.hThread = (HANDLE)_beginthreadex(NULL, 0, &StrictMultiCompactThread, &srv, 0, &tid);
+
+    AgentAppConfig cfg;
+    ModelProfile mp;
+    mp.name = "strict";
+    mp.apiBase = StrFormat("http://127.0.0.1:%d/v1", srv.port);
+    mp.model = "strict-deepseek";
+    mp.stream = true;
+    cfg.profiles.push_back(mp);
+    cfg.activeProfile = "strict";
+    cfg.permissionMode = "auto";
+    cfg.autoCompactCharThreshold = 5000; /* Trigger frequent auto-compaction too! */
+    cfg.sessionsDir = FsResolvePath(tempWs, "compact_sessions");
+
+    AgentEngine engine(cfg, tempWs);
+    bool allRoundsOk = true;
+    int round;
+    for (round = 1; round <= 6; ++round) {
+        StopReason sr = engine.RunTurn(longCjk, NULL, NULL);
+        if (sr != STOP_COMPLETED) { allRoundsOk = false; break; }
+
+        /* Simulate user having clicked Stop earlier before manual /compact */
+        engine.CancelCurrentTurn();
+
+        std::string summary, err;
+        if (!engine.CompactContext(NULL, &summary, &err)) {
+            printf("  [Round %d Compact Failed]: %s\n", round, err.c_str());
+            allRoundsOk = false;
+            break;
+        }
+        /* Also test double-clicking Compact back-to-back! */
+        if (!engine.CompactContext(NULL, &summary, &err)) {
+            printf("  [Round %d Back-to-Back Compact Failed]: %s\n", round, err.c_str());
+            allRoundsOk = false;
+            break;
+        }
+    }
+
+    closesocket(srv.listenSock);
+    WaitForSingleObject(srv.hThread, 3000);
+    CloseHandle(srv.hThread);
+
+    TEST_ASSERT(allRoundsOk, "6 consecutive multi-tool turns + 12 compactions succeeded cleanly");
+    TEST_ASSERT(!srv.hadInvalidUtf8, "Zero invalid UTF-8 sequences sent across all compaction rounds");
+    TEST_ASSERT(!srv.hadRoleViolation, "Zero role-alternation violations (no assistant->assistant or user->user)");
+}
+
 int main() {
     printf("==================================================\n");
     printf("  Win2KAgent Automated Unit & Integration Suite\n");
@@ -520,6 +703,7 @@ int main() {
     TestBearSslCaBundle();
     TestEndToEndAgentLoop(tempWs);
     TestMidThinkingDropAndLengthRecovery();
+    TestMultiRoundCompactionAndUtf8Safety(tempWs);
 
     printf("--------------------------------------------------\n");
     printf("Results: %d passed, %d failed.\n", g_passed, g_failed);

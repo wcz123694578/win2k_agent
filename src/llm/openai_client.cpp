@@ -16,8 +16,88 @@ static std::string BuildCompletionsEndpoint(const std::string& apiBase) {
     return b + "/chat/completions";
 }
 
+/*
+ * Normalize message sequence before building OpenAI/DeepSeek JSON payload:
+ * - Preserves system messages at top
+ * - Merges accidental consecutive "user" messages (e.g. from earlier failed turns)
+ * - Prevents illegal consecutive "assistant" messages (e.g. summaryAck before assistant+tool_calls)
+ * - Drops orphan "tool" messages whose toolCallId is not in the preceding assistant's toolCalls
+ */
+static void NormalizeMessagesForApi(
+    const std::vector<ChatMessage>& rawMsgs,
+    std::vector<ChatMessage>& outClean
+) {
+    size_t i, k;
+    outClean.clear();
+    outClean.reserve(rawMsgs.size());
+
+    for (i = 0; i < rawMsgs.size(); ++i) {
+        const ChatMessage& cm = rawMsgs[i];
+        if (cm.role == "system") {
+            outClean.push_back(cm);
+            continue;
+        }
+        if (cm.role == "user") {
+            if (!outClean.empty() && outClean.back().role == "user") {
+                if (!cm.content.empty()) {
+                    if (!outClean.back().content.empty()) outClean.back().content += "\n\n";
+                    outClean.back().content += cm.content;
+                }
+            } else {
+                outClean.push_back(cm);
+            }
+            continue;
+        }
+        if (cm.role == "assistant") {
+            if (!outClean.empty() && outClean.back().role == "assistant" && outClean.back().toolCalls.empty()) {
+                /* Merge or replace preceding plain assistant message so assistant->assistant never occurs */
+                if (!cm.toolCalls.empty()) {
+                    ChatMessage merged = cm;
+                    if (!outClean.back().content.empty() && merged.content.empty()) {
+                        merged.content = outClean.back().content;
+                    } else if (!outClean.back().content.empty()) {
+                        merged.content = outClean.back().content + "\n\n" + merged.content;
+                    }
+                    outClean.back() = merged;
+                } else {
+                    if (!cm.content.empty()) {
+                        if (!outClean.back().content.empty()) outClean.back().content += "\n\n";
+                        outClean.back().content += cm.content;
+                    }
+                }
+            } else {
+                outClean.push_back(cm);
+            }
+            continue;
+        }
+        if (cm.role == "tool") {
+            /* Verify there is an active assistant(tool_calls) parent right before this tool group */
+            int parentIdx = (int)outClean.size() - 1;
+            bool validTool = false;
+            while (parentIdx >= 0 && outClean[(size_t)parentIdx].role == "tool") {
+                --parentIdx;
+            }
+            if (parentIdx >= 0 && outClean[(size_t)parentIdx].role == "assistant") {
+                const std::vector<ToolCallSpec>& tcs = outClean[(size_t)parentIdx].toolCalls;
+                for (k = 0; k < tcs.size(); ++k) {
+                    if (tcs[k].id == cm.toolCallId) {
+                        validTool = true;
+                        break;
+                    }
+                }
+            }
+            if (validTool) {
+                outClean.push_back(cm);
+            }
+            continue;
+        }
+        outClean.push_back(cm);
+    }
+}
+
 JsonValue OpenAiClient::BuildRequestJson(const LlmCompletionRequest& req) {
     JsonValue root = JsonValue::MakeObject();
+    std::vector<ChatMessage> cleanMsgs;
     root.SetStr("model", req.profile.model);
     root.SetBool("stream", req.profile.stream);
     if (req.profile.maxTokens > 0) {
@@ -25,14 +105,16 @@ JsonValue OpenAiClient::BuildRequestJson(const LlmCompletionRequest& req) {
     }
     root.Set("temperature", JsonValue(req.profile.temperature));
 
+    NormalizeMessagesForApi(req.messages, cleanMsgs);
+
     JsonValue msgs = JsonValue::MakeArray();
     size_t lastUserIdx = 0;
     size_t i, j;
-    for (i = 0; i < req.messages.size(); ++i) {
-        if (req.messages[i].role == "user") lastUserIdx = i;
+    for (i = 0; i < cleanMsgs.size(); ++i) {
+        if (cleanMsgs[i].role == "user") lastUserIdx = i;
     }
-    for (i = 0; i < req.messages.size(); ++i) {
-        const ChatMessage& cm = req.messages[i];
+    for (i = 0; i < cleanMsgs.size(); ++i) {
+        const ChatMessage& cm = cleanMsgs[i];
         JsonValue m = JsonValue::MakeObject();
         m.SetStr("role", cm.role);
 
